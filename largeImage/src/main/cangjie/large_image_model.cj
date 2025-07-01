@@ -16,12 +16,6 @@ import std.math.*
 
 @Observed
 public class LargeImageModel {
-    /** Don't allow the image to be panned off screen. As much of the image as possible is always displayed, centered in the view when it is smaller. This is the best option for galleries. */
-    public let PAN_LIMIT_INSIDE: Float32 = 1.0
-    /** Allows the image to be panned until it is just off screen, but no further. The edge of the image will stop when it is flush with the screen edge. */
-    public let PAN_LIMIT_OUTSIDE: Float32 = 2.0
-    /** Allows the image to be panned until a corner reaches the center of the screen but no further. Useful when you want to pan any spot on the image to the exact center of the screen. */
-    public let PAN_LIMIT_CENTER: Float32 = 3.0
     @Publish
     var strSrc: String = ""
     @Publish
@@ -101,7 +95,7 @@ public class LargeImageModel {
     @Publish
     var preferredBitmapConfig: Config = Config.ALPHA_8
     @Publish
-    var panLimit: Float32 = 1.0
+    var panLimit: PanLimit = PanLimit.PAN_LIMIT_INSIDE
     @Publish
     var scaledDensity: Float32 = 0.0
     @Publish
@@ -109,18 +103,12 @@ public class LargeImageModel {
     @Publish
     var matrix: Matrix4Transit = Matrix4.identity()
 
-    public func initMatrix(): Unit {
-        matrix
-            .rotate(
-                RotateOption(
-                    x: 0.0,
-                    y: 0.0,
-                    z: 1.0,
-                    angle: orientation
-                )
-            )
-            .translate(TranslateOption(x: 0.0, y: 0.0))
-            .scale(ScaleOption(x: scale, y: scale, centerX: touchCenterX, centerY: touchCenterY))
+    public func setPreviewImageStr(str: String): Unit {
+        previewImageStr = str
+    }
+
+    public func setPreviewImageResource(src: AppResource): Unit {
+        previewImageResource = src
     }
 
     public func setImageURI(src: String): LargeImageModel {
@@ -139,7 +127,7 @@ public class LargeImageModel {
         scaledDensity = getDefaultDisplaySync().scaledDensity
     }
 
-    func setScale(sca: Float32): LargeImageModel {
+    public func setScale(sca: Float32): LargeImageModel {
         scale = sca
         return this
     }
@@ -158,7 +146,7 @@ public class LargeImageModel {
         return this
     }
 
-    func setQuickScaleEnabled(quickScaleEnabled: Bool): LargeImageModel {
+    public func setQuickScaleEnabled(quickScaleEnabled: Bool): LargeImageModel {
         this.quickScaleEnabled = quickScaleEnabled
         return this
     }
@@ -176,7 +164,7 @@ public class LargeImageModel {
         return zoomEnabled
     }
 
-    func setDoubleZoom(doubleEnabled: Bool): LargeImageModel {
+    public func setDoubleZoom(doubleEnabled: Bool): LargeImageModel {
         this.doubleEnabled = doubleEnabled
         return this
     }
@@ -186,8 +174,8 @@ public class LargeImageModel {
         return this
     }
 
-    public func setTileBackgroundColor(tileBgColor: UInt32): LargeImageModel {
-        this.tileBgColor = tileBgColor
+    public func setTileBackgroundColor(tileBgColor: Color): LargeImageModel {
+        this.tileBgColor = tileBgColor.toUInt32()
         return this
     }
 
@@ -255,7 +243,7 @@ public class LargeImageModel {
         return minScale
     }
 
-    func setDoubleScale(localX: Float64, localY: Float64): Unit {
+    public func setDoubleScale(localX: Float64, localY: Float64): Unit {
         var distanceCenterX = componentWidth / 2.0 - Float32(vp2px(localX.vp)
             .getOrThrow()
             .value) + offsetX
@@ -351,18 +339,18 @@ public class LargeImageModel {
         updateMatrix()
     }
 
-    func viewToSourceX(vx: Float32): Float32 {
+    public func viewToSourceX(vx: Float32): Float32 {
         return (vx - offsetX) * scaledDensity / scale
     }
 
     /**
      * Convert screen to source y coordinate.
      */
-    func viewToSourceY(vy: Float32): Float32 {
+    public func viewToSourceY(vy: Float32): Float32 {
         return (vy - offsetY) * scaledDensity / scale
     }
 
-    func setDoubleTapZoomScale(doubleTapZoomScale: Float32): LargeImageModel {
+    public func setDoubleTapZoomScale(doubleTapZoomScale: Float32): LargeImageModel {
         this.doubleTapZoomScale = doubleTapZoomScale
         return this
     }
@@ -374,11 +362,11 @@ public class LargeImageModel {
      * the base layer tiles of the full size image are loaded.
      * @return true if the view is ready to display an image and accept touch gestures.
      */
-    func isReady(): Bool {
+    public func isReady(): Bool {
         return readySent
     }
 
-    func setPreferredBitmapConfig(preferredBitmapConfig: Config): LargeImageModel {
+    public func setPreferredBitmapConfig(preferredBitmapConfig: Config): LargeImageModel {
         this.preferredBitmapConfig = preferredBitmapConfig
         return this
     }
@@ -391,7 +379,7 @@ public class LargeImageModel {
      * Set the duration of the double tap zoom animation.
      * @param durationMs Duration in milliseconds.
      */
-    func setDoubleTapZoomDuration(durationMs: Int32): LargeImageModel {
+    public func setDoubleTapZoomDuration(durationMs: Int32): LargeImageModel {
         doubleTapZoomDuration = max(0, durationMs)
         return this
     }
@@ -401,7 +389,7 @@ public class LargeImageModel {
      * this event the view is blank unless a preview was provided.
      * @return true if the main image (not the preview) has been loaded and is ready to display.
      */
-    func isImageLoaded(): Bool {
+    public func isImageLoaded(): Bool {
         return imageLoadedSent
     }
 
@@ -430,19 +418,15 @@ public class LargeImageModel {
         return this
     }
 
-    func getCenterX(): Float32 {
+    public func getCenterX(): Float32 {
         return viewToSourceX(componentWidth / 2.0)
     }
 
-    func getCenterY(): Float32 {
+    public func getCenterY(): Float32 {
         return viewToSourceY(componentHeight / 2.0)
     }
 
-    func getState(): ImageViewState {
-        if (sWidth > 0.0 && sHeight > 0.0) {
-            //noinspection ConstantConditions
-            return ImageViewState(getScale(), getCenterX(), getCenterY(), getOrientation())
-        }
+    public func getState(): ImageViewState {
         return ImageViewState(0.0, 0.0, 0.0, 0.0)
     }
 
@@ -450,11 +434,38 @@ public class LargeImageModel {
      * Set the pan limiting style. See static fields. Normally {@link #PAN_LIMIT_INSIDE} is best, for image galleries.
      * @param panLimit a pan limit constant. See static fields.
      */
-    public func setPanLimit(panLimit: Float32): LargeImageModel {
+    public func setPanLimit(panLimit: PanLimit): LargeImageModel {
         if (panLimit != PAN_LIMIT_INSIDE || panLimit != PAN_LIMIT_OUTSIDE || panLimit != PAN_LIMIT_CENTER) {
             AppLog.error("Invalid pan limit: ${panLimit}")
         }
         this.panLimit = panLimit
         return this
+    }
+}
+
+public enum PanLimit <: Equatable<PanLimit> & ToString {
+	| PAN_LIMIT_INSIDE
+	| PAN_LIMIT_OUTSIDE
+	| PAN_LIMIT_CENTER
+
+    public operator func ==(other: PanLimit): Bool {
+        match ((this, other)) {
+            case (PAN_LIMIT_INSIDE, PAN_LIMIT_INSIDE) => true
+            case (PAN_LIMIT_OUTSIDE, PAN_LIMIT_OUTSIDE) => true
+            case (PAN_LIMIT_CENTER, PAN_LIMIT_CENTER) => true
+            case _ => false
+        }
+    }
+
+    public operator func !=(other: PanLimit): Bool {
+        return !(this == other)
+    }
+
+    public func toString(): String {
+        match (this) {
+            case PAN_LIMIT_INSIDE => "PAN_LIMIT_INSIDE"
+            case PAN_LIMIT_OUTSIDE => "PAN_LIMIT_OUTSIDE"
+            case PAN_LIMIT_CENTER => "PAN_LIMIT_CENTER"
+        }
     }
 }

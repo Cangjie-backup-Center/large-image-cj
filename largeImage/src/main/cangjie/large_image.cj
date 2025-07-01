@@ -4,7 +4,6 @@
 
 package largeImage
 
-import ohos.hiappevent.Event
 import ohos.base.*
 import ohos.component.*
 import ohos.state_macro_manage.*
@@ -12,6 +11,8 @@ import ohos.state_manage.*
 import kit.UIKit.*
 import std.collection.ArrayList
 import std.math.*
+internal import ohos.system_date_time.SystemDateTime
+internal import ohos.hilog.Hilog
 
 @Component
 public class LargeImage {
@@ -19,6 +20,7 @@ public class LargeImage {
     var model: LargeImageModel = LargeImageModel()
     @State
     var currentScale: Float32 = 0.0
+    var hasLogged: Bool = false
 
     public func zoomTo(scale: Float32, durationMs: Int32): Unit {
         if (scale > model.getMaxScale()) {
@@ -46,6 +48,12 @@ public class LargeImage {
                 model.updateMatrix()
             }
         )
+    }
+
+    protected override func aboutToAppear(): Unit {
+        model.matrix.rotate(RotateOption(x: 0.0, y: 0.0, z: 1.0, angle: model.orientation))
+                    .translate(TranslateOption(x: 0.0, y: 0.0))
+                    .scale(ScaleOption(x: model.scale, y: model.scale, centerX: model.touchCenterX, centerY: model.touchCenterY))
     }
 
     func build() {
@@ -117,6 +125,10 @@ public class LargeImage {
                         .onComplete(
                             {
                                 event =>
+                                if (!hasLogged) {
+                                    Hilog.error(0x01, "largeimage_perf", "图片渲染结束时间: ${SystemDateTime.getTime(isNano: true)} ns")
+                                    hasLogged = true
+                                }
                                 model.sWidth = Float32(event.width)
                                 model.sHeight = Float32(event.height)
                                 model.componentWidth = Float32(event.componentWidth)
@@ -253,7 +265,7 @@ public class LargeImage {
                                     event => if (model.canScroll() && model.panEnabled) {
                                         var distanceX: Float32 = model.startOffsetX + Float32(event.offsetX)
                                         var distanceY: Float32 = model.startOffsetY + Float32(event.offsetY)
-                                        if (model.panLimit == model.PAN_LIMIT_INSIDE) {
+                                        if (model.panLimit == PanLimit.PAN_LIMIT_INSIDE) {
                                             var currentScale: Float32 = 0.0
                                             if (event.scale == 1.0) {
                                                 currentScale = model.getMaxScale()
@@ -275,7 +287,7 @@ public class LargeImage {
                                             if (distanceY < 0.0 && abs(distanceY) > maxY) {
                                                 distanceY = -maxY
                                             }
-                                        } else if (model.panLimit == model.PAN_LIMIT_OUTSIDE) {
+                                        } else if (model.panLimit == PanLimit.PAN_LIMIT_OUTSIDE) {
                                             if (distanceX > 0.0 && distanceX > model.componentWidth * 2.0 / (model
                                                 .scale - 1.0)) {
                                                 distanceX = model.componentWidth * 2.0 / (model.scale - 1.0)
@@ -319,7 +331,7 @@ public class LargeImage {
                                     event =>
                                     var distanceX: Float32 = model.startOffsetX + Float32(event.offsetX)
                                     var distanceY: Float32 = model.startOffsetY + Float32(event.offsetY)
-                                    if (model.panLimit == model.PAN_LIMIT_INSIDE) {
+                                    if (model.panLimit == PanLimit.PAN_LIMIT_INSIDE) {
                                         var currentScale: Float32 = 0.0
                                         if (event.scale == 1.0) {
                                             currentScale = model.getMaxScale()
@@ -341,7 +353,7 @@ public class LargeImage {
                                         if (distanceY < 0.0 && abs(distanceY) > maxY) {
                                             distanceY = -maxY
                                         }
-                                    } else if (model.panLimit == model.PAN_LIMIT_OUTSIDE) {
+                                    } else if (model.panLimit == PanLimit.PAN_LIMIT_OUTSIDE) {
                                         if (distanceX > 0.0 && distanceX > model.componentWidth * 2.0 / (model.scale -
                                             1.0)) {
                                             distanceX = model.componentWidth * 2.0 / (model.scale - 1.0)
